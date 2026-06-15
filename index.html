@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Calendar Assistant</title>
+<meta name="description" content="Asistente de Google Calendar con IA"/>
+<meta name="theme-color" content="#1a73e8"/>
+<link rel="manifest" href="/manifest.json"/>
+<link rel="apple-touch-icon" href="/icon-192.png"/>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: #f0f4ff;
+  color: #1f2937;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── SETUP ── */
+#setup {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.logo-icon {
+  width: 52px; height: 52px;
+  background: #1a73e8;
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.logo h1 { font-size: 20px; font-weight: 700; color: #1f2937; }
+.logo p  { font-size: 13px; color: #6b7280; margin-top: 2px; }
+
+.card {
+  background: white;
+  border-radius: 20px;
+  padding: 28px 24px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06), 0 8px 32px rgba(26,115,232,0.08);
+}
+
+.step { margin-bottom: 22px; }
+
+.step-label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; font-weight: 600; color: #374151;
+  margin-bottom: 8px;
+}
+
+.step-num {
+  width: 22px; height: 22px;
+  background: #eff6ff; color: #1a73e8;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; flex-shrink: 0;
+  transition: all 0.2s;
+}
+.step-num.done { background: #dcfce7; color: #16a34a; }
+
+input[type="text"], input[type="password"] {
+  width: 100%; padding: 10px 13px;
+  border: 1.5px solid #e5e7eb; border-radius: 10px;
+  font-size: 14px; color: #1f2937;
+  background: #f9fafb; outline: none;
+  transition: border-color 0.15s, background 0.15s;
+  font-family: inherit;
+}
+input:focus { border-color: #1a73e8; background: white; }
+input::placeholder { color: #9ca3af; }
+
+.hint { font-size: 12px; color: #9ca3af; margin-top: 5px; }
+.hint a { color: #1a73e8; text-decoration: none; }
+.hint a:hover { text-decoration: underline; }
+
+.btn-save {
+  width: 100%; padding: 11px;
+  background: #1a73e8; border: none; border-radius: 10px;
+  font-size: 14px; font-weight: 600; color: white; cursor: pointer;
+  transition: background 0.15s;
+}
+.btn-save:hover { background: #1557b0; }
+
+.divider {
+  height: 1px; background: #f3f4f6;
+  margin: 22px 0;
+}
+
+.btn-google {
+  width: 100%; padding: 11px 16px;
+  background: white; border: 1.5px solid #dadce0; border-radius: 10px;
+  font-size: 14px; font-weight: 500; color: #3c4043;
+  cursor: pointer; display: flex; align-items: center;
+  justify-content: center; gap: 10px;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.btn-google:hover:not(:disabled) {
+  background: #f8f9fa;
+  box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+}
+.btn-google:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── APP ── */
+#app {
+  width: 100%; max-width: 680px;
+  height: 100dvh;
+  display: flex; flex-direction: column;
+  background: white;
+  border-left: 1px solid #e5e7eb;
+  border-right: 1px solid #e5e7eb;
+}
+
+.app-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0;
+}
+
+.hdr-icon {
+  width: 38px; height: 38px;
+  background: #eff6ff; border-radius: 11px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+
+.hdr-icon svg { display: block; }
+
+.app-header h2 { font-size: 15px; font-weight: 700; color: #1f2937; }
+.app-header p  { font-size: 12px; color: #6b7280; }
+
+.online { display: flex; align-items: center; gap: 5px; font-size: 12px; color: #16a34a; font-weight: 500; }
+.online-dot { width: 7px; height: 7px; background: #22c55e; border-radius: 50%; flex-shrink: 0; }
+
+.btn-out {
+  margin-left: auto;
+  padding: 5px 11px;
+  background: transparent; border: 1px solid #e5e7eb; border-radius: 7px;
+  font-size: 12px; color: #6b7280; cursor: pointer;
+  transition: background 0.1s;
+}
+.btn-out:hover { background: #f9fafb; }
+
+#msgs {
+  flex: 1; overflow-y: auto;
+  padding: 20px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+#msgs::-webkit-scrollbar { width: 4px; }
+#msgs::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 4px; }
+
+.msg-bot {
+  align-self: flex-start; max-width: 84%;
+  padding: 11px 15px;
+  background: #f3f4f6; color: #1f2937;
+  border-radius: 4px 16px 16px 16px;
+  font-size: 14px; line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+.msg-user {
+  align-self: flex-end; max-width: 84%;
+  padding: 11px 15px;
+  background: #1a73e8; color: white;
+  border-radius: 16px 4px 16px 16px;
+  font-size: 14px; line-height: 1.65;
+}
+
+.event-card {
+  align-self: flex-start; max-width: 88%;
+  background: white;
+  border: 1.5px solid #bbf7d0; border-radius: 14px;
+  padding: 13px 16px;
+  display: flex; flex-direction: column; gap: 7px;
+}
+
+.ev-ok {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; font-weight: 600; color: #16a34a;
+}
+
+.ev-title {
+  font-size: 15px; font-weight: 700; color: #1f2937;
+}
+
+.ev-detail {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13px; color: #6b7280;
+}
+
+.ev-link {
+  font-size: 12px; color: #1a73e8;
+  text-decoration: none; margin-top: 2px;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.ev-link:hover { text-decoration: underline; }
+
+.typing {
+  display: none; flex-shrink: 0;
+  padding: 4px 20px 10px;
+  align-items: center; gap: 8px;
+  font-size: 13px; color: #9ca3af;
+}
+
+.dots span {
+  display: inline-block;
+  width: 6px; height: 6px;
+  background: #9ca3af; border-radius: 50%;
+  animation: bounce 1.2s ease-in-out infinite;
+}
+.dots span:nth-child(2) { animation-delay: .2s; }
+.dots span:nth-child(3) { animation-delay: .4s; }
+
+@keyframes bounce {
+  0%, 80%, 100% { transform: translateY(0); opacity: .35; }
+  40%           { transform: translateY(-5px); opacity: 1; }
+}
+
+.app-input {
+  padding: 12px 16px;
+  border-top: 1px solid #f3f4f6;
+  display: flex; gap: 8px; align-items: flex-end;
+  flex-shrink: 0;
+}
+
+textarea#inp {
+  flex: 1; resize: none; max-height: 110px; overflow-y: auto;
+  border: 1.5px solid #e5e7eb; border-radius: 12px;
+  padding: 10px 13px;
+  font-family: inherit; font-size: 14px; line-height: 1.5;
+  color: #1f2937; background: #f9fafb; outline: none;
+  transition: border-color .15s, background .15s;
+}
+textarea#inp:focus    { border-color: #1a73e8; background: white; }
+textarea#inp::placeholder { color: #9ca3af; }
+
+#sbtn {
+  width: 42px; height: 42px; flex-shrink: 0;
+  border: none; border-radius: 12px;
+  background: #1a73e8; color: white; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+}
+#sbtn:hover { background: #1557b0; }
+#sbtn:disabled { background: #d1d5db; cursor: not-allowed; }
+
+.hidden { display: none !important; }
+
+@media (max-width: 680px) {
+  body { align-items: flex-start; background: white; }
+  #app { border: none; }
+  #setup { padding: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ━━ SETUP SCREEN ━━ -->
+<div id="setup">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2" stroke-linecap="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"/>
+        <path d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Calendar Assistant</h1>
+      <p>Asistente de Google Calendar con IA</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">
+      <div class="step-label">
+        <span class="step-num" id="n1">1</span> Google Client ID
+      </div>
+      <input type="text" id="gcid" placeholder="xxxxxxxx.apps.googleusercontent.com"/>
+      <p class="hint">
+        <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>
+        → APIs &amp; Services → Credentials → Create OAuth 2.0 Client ID
+      </p>
+    </div>
+
+    <div class="step">
+      <div class="step-label">
+        <span class="step-num" id="n2">2</span> Anthropic API Key
+      </div>
+      <input type="password" id="akey" placeholder="sk-ant-api03-…"/>
+      <p class="hint">
+        Obtén la tuya en <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a>
+      </p>
+    </div>
+
+    <button class="btn-save" onclick="saveConfig()">Guardar y continuar →</button>
+
+    <div class="divider"></div>
+
+    <div class="step" style="margin-bottom:0">
+      <div class="step-label">
+        <span class="step-num" id="n3">3</span> Iniciar sesión con Google
+      </div>
+      <button class="btn-google" id="gbtn" onclick="signIn()" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+        </svg>
+        Conectar Google Calendar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ━━ APP SCREEN ━━ -->
+<div id="app" class="hidden">
+  <div class="app-header">
+    <div class="hdr-icon">
+      <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="#1a73e8" stroke-width="2" stroke-linecap="round">
+        <rect x="3" y="4" width="18" height="18" rx="2"/>
+        <path d="M16 2v4M8 2v4M3 10h18"/>
+      </svg>
+    </div>
+    <div>
+      <h2>Calendar Assistant</h2>
+      <p id="uname">Google Calendar conectado</p>
+    </div>
+    <div class="online">
+      <span class="online-dot"></span>Conectado
+    </div>
+    <button class="btn-out" onclick="signOut()">Cerrar sesión</button>
+  </div>
+
+  <div id="msgs">
+    <div class="msg-bot">¡Hola! Soy tu asistente de Google Calendar. Dime qué actividades quieres agregar y las creo directamente en tu cuenta.
+
+Ejemplos:
+• "Reunión con Leo el miércoles 18 a las 3pm"
+• "Clase de DJ el sábado a las 6pm, 2 horas"
+• "Pagar facturas el 20 de junio"</div>
+  </div>
+
+  <div class="typing" id="typ">
+    <div class="dots"><span></span><span></span><span></span></div>
+    Procesando evento…
+  </div>
+
+  <div class="app-input">
+    <textarea id="inp" rows="1" placeholder="Escribe el evento aquí… (Enter para enviar)"></textarea>
+    <button id="sbtn" aria-label="Enviar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="white">
+        <path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+// ── State ──────────────────────────────────────────────
+let CFG = {
+  clientId:     localStorage.getItem('cal_gcid') || '',
+  anthropicKey: localStorage.getItem('cal_akey') || '',
+};
+let tokenClient = null;
+let gToken       = null;
+let history      = [];
+let busy         = false;
+
+// ── Init ───────────────────────────────────────────────
+window.addEventListener('load', () => {
+  if (CFG.clientId)     document.getElementById('gcid').value = CFG.clientId;
+  if (CFG.anthropicKey) document.getElementById('akey').value = '••••••••••••••••';
+  if (CFG.clientId && CFG.anthropicKey) enableGoogleBtn();
+});
+
+// ── Setup ──────────────────────────────────────────────
+function saveConfig() {
+  const ci  = document.getElementById('gcid').value.trim();
+  const akv = document.getElementById('akey').value.trim();
+
+  if (!ci)  return alert('Ingresa tu Google Client ID.');
+
+  if (akv && !akv.includes('•')) {
+    CFG.anthropicKey = akv;
+    localStorage.setItem('cal_akey', akv);
+  } else if (!CFG.anthropicKey) {
+    return alert('Ingresa tu Anthropic API Key.');
+  }
+
+  CFG.clientId = ci;
+  localStorage.setItem('cal_gcid', ci);
+  enableGoogleBtn();
+}
+
+function enableGoogleBtn() {
+  document.getElementById('gbtn').disabled = false;
+  mark('n1'); mark('n2');
+}
+
+function mark(id) {
+  const el = document.getElementById(id);
+  el.textContent = '✓';
+  el.classList.add('done');
+}
+
+// ── Google OAuth ───────────────────────────────────────
+function signIn() {
+  if (!window.google) return alert('Cargando Google… espera un segundo.');
+
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CFG.clientId,
+    scope: [
+      'https://www.googleapis.com/auth/calendar',
+      'https://www.googleapis.com/auth/userinfo.email',
+    ].join(' '),
+    callback(resp) {
+      if (resp.error) return alert('Error de autenticación: ' + resp.error);
+      gToken = resp.access_token;
+      mark('n3');
+      fetchUserInfo();
+    }
+  });
+  tokenClient.requestAccessToken({ prompt: 'consent' });
+}
+
+async function fetchUserInfo() {
+  try {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: 'Bearer ' + gToken }
+    });
+    const u = await r.json();
+    document.getElementById('uname').textContent = u.email || 'Google Calendar conectado';
+  } catch {}
+  showApp();
+}
+
+function showApp() {
+  document.getElementById('setup').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+}
+
+function signOut() {
+  if (gToken) google.accounts.oauth2.revoke(gToken, () => {});
+  gToken = null; history = [];
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('setup').classList.remove('hidden');
+  const msgs = document.getElementById('msgs');
+  msgs.innerHTML = '<div class="msg-bot">¡Hola! Soy tu asistente de Google Calendar. Dime qué actividades quieres agregar y las creo directamente en tu cuenta.\n\nEjemplos:\n• "Reunión con Leo el miércoles 18 a las 3pm"\n• "Clase de DJ el sábado a las 6pm, 2 horas"\n• "Pagar facturas el 20 de junio"</div>';
+}
+
+// ── Google Calendar API ────────────────────────────────
+function addDay(d) {
+  const dt = new Date(d + 'T00:00:00');
+  dt.setDate(dt.getDate() + 1);
+  return dt.toISOString().split('T')[0];
+}
+function addHour(t) {
+  const [h, m] = t.split(':').map(Number);
+  return String((h + 1) % 24).padStart(2,'0') + ':' + String(m).padStart(2,'0');
+}
+
+async function createEvent(ev) {
+  let body;
+  if (ev.allDay || !ev.startTime) {
+    body = {
+      summary:     ev.title,
+      description: ev.description || '',
+      start: { date: ev.date },
+      end:   { date: addDay(ev.date) }
+    };
+  } else {
+    const endT = ev.endTime || addHour(ev.startTime);
+    body = {
+      summary:     ev.title,
+      description: ev.description || '',
+      start: { dateTime: `${ev.date}T${ev.startTime}:00`, timeZone: 'America/Lima' },
+      end:   { dateTime: `${ev.date}T${endT}:00`,         timeZone: 'America/Lima' }
+    };
+  }
+  const r = await fetch(
+    'https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + gToken, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  return r.json();
+}
+
+// ── Anthropic API ──────────────────────────────────────
+async function askClaude(msg) {
+  const today = new Date().toLocaleDateString('es-PE', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+  });
+  const sys = `Eres un asistente de Google Calendar. Conversas siempre en español.
+
+Cuando el usuario describa un evento con suficiente información, responde con un mensaje breve de confirmación y luego el JSON del evento en este bloque exacto (sin espacios extra):
+
+<event>{"title":"...","date":"YYYY-MM-DD","startTime":"HH:MM","endTime":"HH:MM","allDay":false,"description":""}</event>
+
+Reglas:
+- Sin hora específica → allDay:true, startTime:null, endTime:null
+- Sin endTime → suma 1 hora al startTime
+- Si falta título o fecha, pregunta solo eso, brevemente
+
+Hoy es ${today}. Año: 2026. Zona horaria: America/Lima (UTC-5).`;
+
+  history.push({ role: 'user', content: msg });
+
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key':      CFG.anthropicKey,
+      'anthropic-version': '2023-06-01',
+      'content-type':   'application/json',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-6',
+      max_tokens: 600,
+      system: sys,
+      messages: history
+    })
+  });
+
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error(e?.error?.message || `API error ${r.status}`);
+  }
+
+  const data = await r.json();
+  const text = data.content?.[0]?.text || '';
+  history.push({ role: 'assistant', content: text });
+  return text;
+}
+
+// ── Chat UI ────────────────────────────────────────────
+function addMsg(content, type) {
+  const msgs = document.getElementById('msgs');
+  const d    = document.createElement('div');
+
+  if (type === 'user') {
+    d.className   = 'msg-user';
+    d.textContent = content;
+  } else if (type === 'bot') {
+    d.className   = 'msg-bot';
+    d.textContent = content;
+  } else if (type === 'event') {
+    const { ev, link } = content;
+    const timeStr = (!ev.startTime || ev.allDay)
+      ? 'Todo el día'
+      : `${ev.startTime}${ev.endTime ? ' – ' + ev.endTime : ''}`;
+    const dateLabel = new Date(ev.date + 'T12:00:00').toLocaleDateString('es-PE', {
+      weekday: 'long', day: 'numeric', month: 'long'
+    });
+    d.className   = 'event-card';
+    d.innerHTML   = `
+      <div class="ev-ok">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="#16a34a"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+        Evento creado en Google Calendar
+      </div>
+      <div class="ev-title">${escHtml(ev.title)}</div>
+      <div class="ev-detail">
+        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="#9ca3af" stroke-width="2" stroke-linecap="round">
+          <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+        </svg>
+        ${escHtml(dateLabel)}
+      </div>
+      <div class="ev-detail">
+        <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="#9ca3af" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+        </svg>
+        ${escHtml(timeStr)}
+      </div>
+      ${link ? `<a class="ev-link" href="${escHtml(link)}" target="_blank" rel="noopener">Ver en Google Calendar →</a>` : ''}
+    `;
+  }
+
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setLoading(on) {
+  document.getElementById('typ').style.display = on ? 'flex' : 'none';
+  document.getElementById('sbtn').disabled      = on;
+  document.getElementById('inp').disabled       = on;
+  busy = on;
+}
+
+// ── Send ───────────────────────────────────────────────
+async function send() {
+  const inp  = document.getElementById('inp');
+  const text = inp.value.trim();
+  if (!text || busy) return;
+
+  inp.value = '';
+  inp.style.height = 'auto';
+  addMsg(text, 'user');
+  setLoading(true);
+
+  try {
+    const reply = await askClaude(text);
+    const match = reply.match(/<event>([\s\S]*?)<\/event>/);
+    const clean = reply.replace(/<event>[\s\S]*?<\/event>/g, '').trim();
+
+    if (clean) addMsg(clean, 'bot');
+
+    if (match) {
+      const ev = JSON.parse(match[1].trim());
+      const result = await createEvent(ev);
+      if (result.id) {
+        addMsg({ ev, link: result.htmlLink }, 'event');
+      } else {
+        addMsg('❌ No se pudo crear el evento: ' + (result.error?.message || 'Error desconocido'), 'bot');
+      }
+    }
+  } catch (err) {
+    addMsg('❌ Error: ' + err.message, 'bot');
+  }
+
+  setLoading(false);
+  inp.focus();
+}
+
+// ── Keyboard / resize ──────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  const inp  = document.getElementById('inp');
+  const sbtn = document.getElementById('sbtn');
+
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+  inp.addEventListener('input', () => {
+    inp.style.height = 'auto';
+    inp.style.height = Math.min(inp.scrollHeight, 110) + 'px';
+  });
+  sbtn.addEventListener('click', send);
+});
+
+// ── PWA service worker ─────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
